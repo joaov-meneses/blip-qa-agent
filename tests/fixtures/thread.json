@@ -1,0 +1,77 @@
+{
+  "identity": "5511900000000@wa.gw.msging.net",
+  "items": [
+    {
+      "id": "m1",
+      "direction": "received",
+      "type": "text/plain",
+      "content": "Oi",
+      "date": "2026-01-10T12:00:00.000Z",
+      "status": "dispatched",
+      "metadata": {}
+    },
+    {
+      "id": "m2",
+      "direction": "sent",
+      "type": "application/vnd.lime.chatstate+json",
+      "content": { "state": "composing", "interval": 1000 },
+      "date": "2026-01-10T12:00:01.000Z",
+      "status": "consumed",
+      "metadata": {
+        "#stateName": "Menu principal",
+        "#stateId": "11111111-1111-4111-8111-111111111111",
+        "#tunnel.originalFrom": "captacaoprd1@msging.net/instancia"
+      }
+    },
+    {
+      "id": "m3",
+      "direction": "sent",
+      "type": "application/vnd.lime.select+json",
+      "content": { "text": "Como posso ajudar?", "options": [{ "text": "Segunda via" }, { "text": "Planos" }] },
+      "date": "2026-01-10T12:00:02.000Z",
+      "status": "consumed",
+      "metadata": {
+        "#stateName": "Menu principal",
+        "#stateId": "11111111-1111-4111-8111-111111111111",
+        "#previousStateName": "Início",
+        "#previousStateId": "onboarding",
+        "#tunnel.originalFrom": "captacaoprd1@msging.net/instancia",
+        "#tunnel.originalTo": "aaaa0000-0000-4000-8000-000000000000@tunnel.msging.net"
+      }
+    },
+    {
+      "id": "m4",
+      "direction": "received",
+      "type": "text/plain",
+      "content": "Planos",
+      "date": "2026-01-10T12:00:10.000Z",
+      "status": "dispatched",
+      "metadata": {}
+    },
+    {
+      "id": "m5",
+      "direction": "sent",
+      "type": "application/json",
+      "content": { "recipient_type": "individual", "type": "interactive", "interactive": { "type": "list", "body": { "text": "Escolha o plano" }, "action": { "sections": [{ "rows": [] }] } } },
+      "date": "2026-01-10T12:00:12.000Z",
+      "status": "failed",
+      "reason": { "code": 81, "description": "WhatsApp API response status code does not indicate success: 400 (BadRequest). Error: (#131009) Parameter value is not valid" },
+      "metadata": {
+        "#stateName": "Lista de planos",
+        "#stateId": "22222222-2222-4222-8222-222222222222",
+        "#previousStateName": "Busca planos",
+        "#previousStateId": "33333333-3333-4333-8333-333333333333",
+        "#tunnel.originalFrom": "captacaoprd1@msging.net/instancia"
+      }
+    },
+    {
+      "id": "m6",
+      "direction": "received",
+      "type": "text/plain",
+      "content": "Oi?",
+      "date": "2026-01-10T12:01:00.000Z",
+      "status": "dispatched",
+      "metadata": {}
+    }
+  ]
+}

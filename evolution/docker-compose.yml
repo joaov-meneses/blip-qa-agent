@@ -1,0 +1,40 @@
+# Evolution API local para QA Blip. Use a partir de uma pasta privada, ao lado do .env (nunca versionado).
+# Todas as portas ficam presas em 127.0.0.1. Imagem fixada na última estável conferida (v2.3.8, 2026-11-23).
+services:
+  evolution-api:
+    image: evoapicloud/evolution-api:v2.3.8
+    container_name: qa_evolution_api
+    restart: unless-stopped
+    depends_on:
+      - qa-postgres
+      - qa-redis
+    ports:
+      - "127.0.0.1:8080:8080"
+    env_file:
+      - .env
+    volumes:
+      - evolution_instances:/evolution/instances
+
+  qa-postgres:
+    image: postgres:15
+    container_name: qa_evolution_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: evolution
+      POSTGRES_USER: evolution
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  qa-redis:
+    image: redis:7
+    container_name: qa_evolution_redis
+    restart: unless-stopped
+    command: redis-server --appendonly yes
+    volumes:
+      - redis_data:/data
+
+volumes:
+  evolution_instances:
+  postgres_data:
+  redis_data:

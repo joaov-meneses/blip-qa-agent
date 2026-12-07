@@ -1,0 +1,12 @@
+{
+  "identity": "5511900000000@wa.gw.msging.net",
+  "total": 6,
+  "items": [
+    { "name": "master-state", "type": "text/plain", "value": "captacaoprd1@msging.net" },
+    { "name": "stateid@f0f0f0f0-0000-4000-8000-000000000001", "type": "text/plain", "value": "22222222-2222-4222-8222-222222222222" },
+    { "name": "previous-stateid@f0f0f0f0-0000-4000-8000-000000000001", "type": "text/plain", "value": "33333333-3333-4333-8333-333333333333" },
+    { "name": "stateid@f0f0f0f0-0000-4000-8000-000000000002", "type": "text/plain", "value": "onboarding" },
+    { "name": "currentflowsession@f0f0f0f0-0000-4000-8000-000000000001", "type": "text/plain", "value": "menudinamico1" },
+    { "name": "planosresponse", "type": "text/plain", "value": "{\"status\":401,\"items\":[]}" }
+  ]
+}

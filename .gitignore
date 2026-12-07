@@ -1,0 +1,5 @@
+node_modules/
+evolution/.env
+sessoes/
+.local/
+*.log

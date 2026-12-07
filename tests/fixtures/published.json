@@ -1,0 +1,62 @@
+{
+  "flow": {
+    "onboarding": {
+      "id": "onboarding",
+      "root": true,
+      "$title": "Início",
+      "$contentActions": [{ "input": { "bypass": false, "variable": "Initial" } }],
+      "$enteringCustomActions": [],
+      "$leavingCustomActions": [],
+      "$conditionOutputs": [
+        { "stateId": "11111111-1111-4111-8111-111111111111", "typeOfStateId": "state", "conditions": [{ "source": "input", "comparison": "exists", "values": [] }] }
+      ],
+      "$defaultOutput": { "stateId": "fallback" }
+    },
+    "11111111-1111-4111-8111-111111111111": {
+      "id": "11111111-1111-4111-8111-111111111111",
+      "$title": "Menu principal",
+      "$contentActions": [
+        { "action": { "type": "SendMessage", "settings": { "type": "application/vnd.lime.chatstate+json", "content": { "state": "composing", "interval": 1000 } } } },
+        { "action": { "type": "SendMessage", "settings": { "type": "application/vnd.lime.select+json", "content": { "text": "Como posso ajudar?", "options": [{ "text": "Segunda via" }, { "text": "Planos" }] } } } },
+        { "input": { "bypass": false, "variable": "opcaoMenu" } }
+      ],
+      "$enteringCustomActions": [],
+      "$leavingCustomActions": [],
+      "$conditionOutputs": [
+        { "stateId": "33333333-3333-4333-8333-333333333333", "typeOfStateId": "state", "conditions": [{ "source": "input", "comparison": "equals", "values": ["Planos"] }] }
+      ],
+      "$defaultOutput": { "stateId": "fallback" }
+    },
+    "33333333-3333-4333-8333-333333333333": {
+      "id": "33333333-3333-4333-8333-333333333333",
+      "$title": "[API] Busca planos",
+      "$contentActions": [],
+      "$enteringCustomActions": [
+        { "type": "ProcessHttp", "$title": "Planos", "settings": { "method": "GET", "uri": "https://api.exemplo.com/planos", "responseStatusVariable": "planosStatus", "responseBodyVariable": "planosResponse" } }
+      ],
+      "$leavingCustomActions": [],
+      "$conditionOutputs": [],
+      "$defaultOutput": { "stateId": "22222222-2222-4222-8222-222222222222" }
+    },
+    "22222222-2222-4222-8222-222222222222": {
+      "id": "22222222-2222-4222-8222-222222222222",
+      "$title": "Lista de planos",
+      "$contentActions": [{ "input": { "bypass": false } }],
+      "$enteringCustomActions": [],
+      "$leavingCustomActions": [],
+      "$conditionOutputs": [],
+      "$defaultOutput": { "stateId": "fallback" }
+    },
+    "fallback": {
+      "id": "fallback",
+      "$title": "Exceções",
+      "$contentActions": [],
+      "$enteringCustomActions": [],
+      "$leavingCustomActions": [],
+      "$conditionOutputs": [],
+      "$defaultOutput": { "stateId": "onboarding" }
+    }
+  },
+  "configuration": {},
+  "globalActions": {}
+}

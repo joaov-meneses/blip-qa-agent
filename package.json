@@ -1,0 +1,19 @@
+{
+  "name": "blip-qa",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Agente de QA de chatbots Blip pelo WhatsApp",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "check": "node --check scripts/qa-blip.mjs && node --check scripts/qa-wa.mjs",
+    "test": "npm run check && node --test tests/offline.test.mjs",
+    "blip": "node scripts/qa-blip.mjs",
+    "wa": "node scripts/qa-wa.mjs"
+  },
+  "dependencies": {
+    "@whitewall/blip-sdk": "0.0.193"
+  }
+}
