@@ -17,7 +17,7 @@ Faça esta etapa uma vez por máquina. Se a pasta `blip-qa/` já existir, rode s
 
 ### 0.1 Baixar e instalar
 
-Pré-requisitos: Git, Node.js 20 ou superior e Docker Desktop (Windows com WSL2) ou Docker Engine com `docker compose`.
+Pré-requisitos: Git e Node.js 20 ou superior. Docker é opcional: sem ele, o WhatsApp de teste usa o modo leve (seção 5.2).
 
 ```powershell
 git clone https://github.com/joaov-meneses/blip-qa-agent.git blip-qa
@@ -26,7 +26,7 @@ npm install
 npm test
 ```
 
-`npm test` roda testes offline (sem rede, sem credencial e sem WhatsApp): checa a sintaxe dos scripts, o bloqueio de leitura da Blip, o bloqueio de URL da Evolution, a leitura de histórico e contexto, a localização do bloco e a inspeção do JSON publicado sobre dados sintéticos. Só continue com todos os testes passando. O teste do SDK é pulado se o `npm install` não tiver rodado.
+`npm test` roda testes offline (sem rede, sem credencial e sem WhatsApp): checa a sintaxe dos scripts, o bloqueio de leitura da Blip, o bloqueio de URL da conexão de WhatsApp, as rotas e travas do modo leve, a leitura de histórico e contexto, a localização do bloco e a inspeção do JSON publicado sobre dados sintéticos. Só continue com todos os testes passando. Os testes do SDK e do modo leve são pulados se o `npm install` não tiver rodado.
 
 Todos os comandos deste documento rodam **a partir da pasta `blip-qa/`**.
 
@@ -39,8 +39,9 @@ blip-qa/
 ├── package.json                 ← SDK Blip e scripts npm
 ├── scripts/
 │   ├── qa-blip.mjs              ← leituras Blip pelo SDK, somente get
-│   └── qa-wa.mjs                ← Evolution API local: QR, envio e leitura
-├── evolution/
+│   ├── qa-wa.mjs                ← WhatsApp de teste: QR, envio e leitura
+│   └── wa-lite.mjs              ← modo leve sem Docker (Baileys)
+├── evolution/                   ← só para o modo com Docker
 │   ├── docker-compose.yml       ← Evolution + PostgreSQL + Redis em 127.0.0.1
 │   ├── env.example              ← modelo do .env
 │   └── .env                     ← criado na seção 5.3 (PRIVADO, ignorado pelo Git)
@@ -53,6 +54,7 @@ blip-qa/
 |---|---|
 | `scripts/qa-blip.mjs` | Conta, topologia, identidade, histórico, contexto, localização do bloco, JSON publicado e inspeção offline de blocos. Bloqueia qualquer command que não seja `get`. |
 | `scripts/qa-wa.mjs` | Criar instância, QR Code, estado da conexão, envio de texto ao bot, espera e leitura de respostas. Recusa URL que não seja local e só envia ao número do bot. |
+| `scripts/wa-lite.mjs` | Modo leve, padrão sem Docker: conexão WhatsApp temporária com Baileys, em `127.0.0.1:8081`, com os mesmos endpoints da Evolution usados por `qa-wa.mjs`. |
 | `evolution/docker-compose.yml` | Evolution API v2.3.8 com PostgreSQL 15 e Redis 7, porta presa em `127.0.0.1:8080`. |
 | `evolution/env.example` | Configuração da Evolution com telemetria desligada e segredos a trocar. |
 
@@ -63,7 +65,7 @@ O `.gitignore` do repositório já exclui `node_modules/`, `evolution/.env`, `se
 - Agentes com suporte a skills: clone o repositório direto na pasta de skills do agente (por exemplo `<skills>/blip-qa`). O `SKILL.md` na raiz traz `name` e `description` no cabeçalho YAML.
 - Agentes que leem `AGENTS.md` ou `CLAUDE.md`: abra o agente com a pasta clonada como diretório de trabalho. Esses arquivos mandam ler este documento.
 - Agentes sem acesso ao Git: use `dist/blip-qa-autocontido.md`, que embute os scripts e explica como recriar a pasta.
-- Em qualquer caso, o agente precisa de terminal (PowerShell ou bash), Node e Docker. Os exemplos usam PowerShell; no bash, troque `$env:NOME = 'valor'` por `export NOME='valor'`.
+- Em qualquer caso, o agente precisa de terminal (PowerShell ou bash) e Node. Docker só no modo Evolution. Os exemplos usam PowerShell; no bash, troque `$env:NOME = 'valor'` por `export NOME='valor'`.
 
 ### 0.4 Atualizar
 
@@ -82,9 +84,9 @@ Rótulos de evidência obrigatórios no relatório: `documented` (documentação
 | Superfície | Permitido por padrão | Fora do padrão (exige autorização explícita e específica) |
 |---|---|---|
 | Blip | Somente commands `get`, pelo SDK, com a chave recebida | Qualquer `set`, `delete`, `merge`, envio de mensagem pela Blip, reset de contexto, publicação, alteração de recurso, Desk ou Portal |
-| WhatsApp (Evolution) | Mensagens de texto do número de teste para o número do bot informado | Enviar a qualquer outro número, grupo ou contato; ler outras conversas do aparelho |
+| WhatsApp (modo leve ou Evolution) | Mensagens de texto do número de teste para o número do bot informado | Enviar a qualquer outro número, grupo ou contato; ler outras conversas do aparelho |
 | Figma | Leitura, inclusive visual | Editar, comentar, mover ou duplicar nós |
-| Máquina local | Docker, Node, arquivos em `blip-qa/` | Expor a Evolution fora de `127.0.0.1`; versionar `.env`, QR Code, histórico ou credenciais |
+| Máquina local | Node, Docker (se houver), arquivos em `blip-qa/` | Expor a conexão de teste fora de `127.0.0.1`; versionar `.env`, QR Code, histórico ou credenciais |
 
 Uma conversa de teste exercita a versão **publicada** e pode criar efeitos reais: lead, ticket de atendimento, linha em planilha, e-mail, chamada a API externa, evento de tracking. Antes de testar em produção, liste esses efeitos a partir do fluxo ou do Figma e confirme com o cliente. Prefira serviços DEV/HMG ou uma regra de teste que o próprio cliente já tenha configurado para o número.
 
@@ -99,7 +101,7 @@ Peça apenas o que estiver faltando. Credenciais chegam pela ferramenta de segre
 | Contrato (`tenantId`) | Sim | Subdomínio do Portal, por exemplo `empresa` em `https://empresa.blip.ai`. Contrato, ID técnico do bot e nome exibido são coisas diferentes. |
 | ID técnico do roteador principal | Sim | Ex.: `roteadorprincipal1`. O nome exibido (`[PRD] Roteador`) não serve como ID nem indica o ambiente. |
 | Chave do roteador | Sim | Access key do bot roteador ou o token de "Authorization: Key …" das Informações de conexão. Ver seção 4. |
-| Número de teste | Sim | Número com DDI do WhatsApp que será conectado à Evolution. Use chip dedicado. |
+| Número de teste | Sim | Número com DDI do WhatsApp que será conectado à conexão de teste (seção 5). Use chip dedicado. |
 | Número do bot | Recomendado | Pode ser lido da topologia do roteador (seção 10) e conferido com o cliente. |
 | Fonte dos casos | Sim | Figma (link e página/node), export JSON, documento de homologação ou contexto da conversa. |
 | Ambiente e efeitos permitidos | Sim | DEV, HMG ou PRD; quais integrações podem ser disparadas. |
@@ -211,23 +213,79 @@ Formato de um command, para referência:
 
 HTTP 200 com `status: failure` é falha. Códigos frequentes: 66 (sem permissão para o principal), 67 (recurso inexistente neste dono; não prova ausência em outro dono), 13 (autenticação da sessão falhou). Diagnostique rede, autenticação, autorização, recurso ausente e payload separadamente. Em 401/403, não troque de chave por tentativa: verifique principal, contrato e permissão.
 
-## 5. Evolution API local
+## 5. Conexão do WhatsApp de teste
 
 ### 5.1 O que é e o que muda no teste
 
-A Evolution API (projeto open source da Evolution Foundation) expõe uma conta de WhatsApp como API REST. No modo `WHATSAPP-BAILEYS` ela se conecta como um **dispositivo vinculado** do WhatsApp, igual ao WhatsApp Web. O número de teste continua no celular do cliente; a Evolution passa a enviar e ler mensagens por ele. [Repositório](https://github.com/EvolutionAPI/evolution-api) · [Documentação](https://docs.evolutionfoundation.com.br/evolution-api/index.md)
+O número de teste é conectado como um **dispositivo vinculado** do WhatsApp, igual ao WhatsApp Web, pela biblioteca open source [Baileys](https://github.com/WhiskeySockets/Baileys). O número continua no celular do cliente; o agente passa a enviar e ler mensagens por ele.
 
 - É uma integração não oficial do lado do usuário. Use chip dedicado a testes; volume alto ou automação agressiva pode levar a bloqueio do número pelo WhatsApp.
-- O bot continua no canal oficial da Blip. A Evolution só substitui o dedo do testador.
-- Tudo o que o bot enviou de fato está no histórico da Blip. A Evolution confirma o que chegou ao aparelho e pode não renderizar mensagens interativas por completo.
+- O bot continua no canal oficial da Blip. A conexão de teste só substitui o dedo do testador.
+- Tudo o que o bot enviou de fato está no histórico da Blip. A conexão de teste confirma o que chegou ao aparelho e pode não renderizar mensagens interativas por completo.
 
-### 5.2 Pré-requisitos
+### 5.2 Escolher o modo
 
-- Docker Desktop com backend WSL2 (Windows) ou Docker Engine (Linux/macOS), com `docker compose`.
-- Node.js 20 ou superior.
-- Porta 8080 livre em `127.0.0.1`.
+Há dois modos. Os dois respondem aos mesmos endpoints, então todos os comandos de `scripts/qa-wa.mjs` (`criar`, `qr`, `estado`, `bot`, `enviar`, `aguardar`, `mensagens`, `desconectar`) funcionam igual. Só mudam a instalação e a URL.
 
-### 5.3 Instalação
+| Modo | Quando usar | O que roda | URL |
+|---|---|---|---|
+| **Leve** (`scripts/wa-lite.mjs`) | **Padrão quando não houver Docker.** Teste pontual, sem instalar nada além do `npm install`. | Um processo Node com Baileys. Sem banco, sem container. As mensagens da conversa com o bot ficam em memória e em `sessoes/.wa-lite/mensagens.jsonl`. | `http://127.0.0.1:8081` |
+| **Evolution API** (Docker) | Quando o Docker estiver disponível ou o cliente já usar Evolution. Sessões longas, várias instâncias, webhooks. | [Evolution API](https://github.com/EvolutionAPI/evolution-api) v2 com PostgreSQL e Redis em containers. | `http://127.0.0.1:8080` |
+
+Decida assim:
+
+```powershell
+docker compose version
+```
+
+Se o comando falhar (Docker ausente ou parado), use o modo leve (5.3). Se funcionar, use a Evolution (5.3B), a menos que o cliente prefira o modo leve. Registre no relatório qual modo foi usado.
+
+Pré-requisitos comuns: Node.js 20 ou superior e `npm install` já executado. A porta do modo escolhido precisa estar livre em `127.0.0.1`.
+
+### 5.3 Modo leve, sem Docker (padrão)
+
+O servidor `scripts/wa-lite.mjs` usa Baileys diretamente e expõe, só em `127.0.0.1`, o subconjunto de endpoints da Evolution usado por `qa-wa.mjs`. Ele só guarda mensagens da conversa com `QA_BOT_NUMBER` e recusa envio para qualquer outro número, além da trava que já existe em `qa-wa.mjs`. Ensaio desta skill: o servidor subiu e gerou um QR Code real dos servidores do WhatsApp; a conexão de um aparelho e a troca de mensagens ainda não foram ensaiadas.
+
+PowerShell:
+
+```powershell
+$env:EVOLUTION_API_KEY = [guid]::NewGuid().ToString('N')   # chave só desta sessão
+$env:EVOLUTION_URL = 'http://127.0.0.1:8081'
+$env:EVOLUTION_INSTANCE = 'qa-<projeto>'
+$env:QA_TESTER_NUMBER = '<numero de teste com DDI>'
+$env:QA_BOT_NUMBER = '<numero do bot com DDI>'
+$env:BLIP_QA_OUT = 'sessoes/<projeto>-<AAAA-MM-DD>'
+
+# Servidor em segundo plano, com log na pasta da sessão
+New-Item -ItemType Directory -Force $env:BLIP_QA_OUT | Out-Null
+$wa = Start-Process node -ArgumentList 'scripts/wa-lite.mjs' -PassThru -NoNewWindow -RedirectStandardOutput "$env:BLIP_QA_OUT/wa-lite.log" -RedirectStandardError "$env:BLIP_QA_OUT/wa-lite.err.log"
+Start-Sleep 3
+Invoke-RestMethod http://127.0.0.1:8081/
+```
+
+bash:
+
+```bash
+export EVOLUTION_API_KEY=$(openssl rand -hex 16)
+export EVOLUTION_URL=http://127.0.0.1:8081 EVOLUTION_INSTANCE=qa-<projeto>
+export QA_TESTER_NUMBER=<numero de teste> QA_BOT_NUMBER=<numero do bot> BLIP_QA_OUT=sessoes/<projeto>-<data>
+mkdir -p "$BLIP_QA_OUT"
+node scripts/wa-lite.mjs > "$BLIP_QA_OUT/wa-lite.log" 2>&1 &
+sleep 3; curl -s http://127.0.0.1:8081/
+```
+
+`QA_BOT_NUMBER` precisa estar definido **antes** de subir o servidor: é o único destino aceito. Se ainda não souber o número do bot, leia a topologia (seção 10) primeiro. Se o agente precisar trocar o número do bot, encerre o servidor e suba de novo.
+
+Depois siga 5.4 normalmente. Diferenças do modo leve:
+
+- Ao fechar o processo sem `desconectar`, a sessão fica salva em `sessoes/.wa-lite/auth` e o aparelho continua listando o dispositivo. Subir o servidor de novo reconecta sem novo QR. `desconectar` desvincula o aparelho, apaga essa pasta e encerra o processo.
+- Mensagens recebidas com o servidor desligado não entram no arquivo. Mantenha o servidor ligado durante todos os casos.
+- O QR é renovado algumas vezes e depois a tentativa para. Para gerar outro, rode `node scripts/qa-wa.mjs qr`.
+- Webhook, mídia e demais rotas da Evolution não existem no modo leve. Rotas fora da tabela 5.6 respondem 404.
+
+### 5.3B Evolution API com Docker
+
+Pré-requisitos: Docker Desktop com backend WSL2 (Windows) ou Docker Engine (Linux/macOS), com `docker compose`, e a porta 8080 livre em `127.0.0.1`.
 
 Fonte da configuração: docker-compose e `.env.example` do repositório oficial e guia de Docker da documentação, conferidos em dezembro de 2026 (`documented`). A imagem fica fixada em `evoapicloud/evolution-api:v2.3.8`, a última estável publicada no Docker Hub na conferência (23/11/2026). A instalação ponta a ponta ainda não foi ensaiada por esta skill: registre o resultado da primeira execução.
 
@@ -285,13 +343,13 @@ Escolhas do `.env`: telemetria desligada, chave global fora da listagem de inst�
 node scripts/qa-wa.mjs criar
 ```
 
-O comando chama `POST /instance/create` (`integration: "WHATSAPP-BAILEYS"`, `qrcode: true`), grava o QR em `<BLIP_QA_OUT>/qrcode.png` e devolve o caminho. Mostre a imagem ao cliente (incorporada no chat pelo caminho absoluto, ou enviada como arquivo) com estas instruções:
+O comando chama `POST /instance/create` (na Evolution, `integration: "WHATSAPP-BAILEYS"`, `qrcode: true`; no modo leve, inicia a conexão), grava o QR em `<BLIP_QA_OUT>/qrcode.png` e devolve o caminho. Mostre a imagem ao cliente (incorporada no chat pelo caminho absoluto, ou enviada como arquivo) com estas instruções:
 
 1. No celular do número de teste, abra o WhatsApp.
 2. Android: menu ⋮ › **Dispositivos conectados** › **Conectar dispositivo**. iPhone: **Configurações** › **Dispositivos conectados** › **Conectar dispositivo**.
 3. Aponte a câmera para o QR Code.
 
-O QR expira em poucos segundos e é renovado pela Evolution até `QRCODE_LIMIT` tentativas. Se o cliente demorar, gere outro com `node scripts/qa-wa.mjs qr`. Se a câmera não for prática, gere código de pareamento com `node scripts/qa-wa.mjs qr <numero de teste>` (`GET /instance/connect/<instancia>?number=…`, que devolve `pairingCode`); o cliente escolhe **Conectar com número de telefone** e digita o código. O parâmetro `number` do connect está no código público da v2; confirme na versão instalada.
+O QR expira em poucos segundos. Se o cliente demorar, gere outro com `node scripts/qa-wa.mjs qr`. No modo Evolution o QR é renovado até `QRCODE_LIMIT` tentativas; no modo leve, por algumas rodadas. Se a câmera não for prática, gere código de pareamento com `node scripts/qa-wa.mjs qr <numero de teste>` (`GET /instance/connect/<instancia>?number=…`, que devolve `pairingCode`); o cliente escolhe **Conectar com número de telefone** e digita o código. O parâmetro `number` do connect está no código público da v2 da Evolution; no modo leve ele chama `requestPairingCode` do Baileys.
 
 Depois do escaneamento:
 
@@ -313,6 +371,8 @@ O comando resolve o JID real do bot por `POST /chat/whatsappNumbers/<instancia>`
 
 ### 5.6 Endpoints usados
 
+Os dois modos aceitam todas as linhas abaixo, exceto o webhook, que só existe na Evolution.
+
 | Ação | Método e caminho | Corpo |
 |---|---|---|
 | Criar instância | `POST /instance/create` | `{instanceName, integration: "WHATSAPP-BAILEYS", qrcode: true, groupsIgnore, readMessages, readStatus, alwaysOnline, syncFullHistory, rejectCall}` |
@@ -331,16 +391,19 @@ Divergência conhecida: a referência OpenAPI publicada mostra `textMessage: {te
 
 | Situação | Como testar |
 |---|---|
-| Botões e listas (`interactive`, `select`) | Leia as opções no histórico da Blip. A Evolution responde com o **texto do título** da opção. A Blip recebe texto, sem `#wa.interactive.button.id`/`#wa.interactive.list.id`. Se a condição do bloco depende do ID da opção ou do tipo `reply`, peça ao cliente que toque a opção no celular e registre o passo como manual. |
-| WhatsApp Flows (formulários) | Não dá para preencher pela Evolution. Peça o preenchimento no celular e depois leia histórico e contexto. |
-| Mídia, áudio, localização, contato | Fora do script. Use os endpoints próprios da Evolution apenas se o caso exigir e o cliente autorizar; o bot pode tratar mídia de forma diferente de texto. |
+| Botões e listas (`interactive`, `select`) | Leia as opções no histórico da Blip. A conexão de teste responde com o **texto do título** da opção. A Blip recebe texto, sem `#wa.interactive.button.id`/`#wa.interactive.list.id`. Se a condição do bloco depende do ID da opção ou do tipo `reply`, peça ao cliente que toque a opção no celular e registre o passo como manual. |
+| WhatsApp Flows (formulários) | Não dá para preencher pela conexão de teste. Peça o preenchimento no celular e depois leia histórico e contexto. |
+| Mídia, áudio, localização, contato | Fora do script. Só no modo Evolution, pelos endpoints próprios dela, se o caso exigir e o cliente autorizar; o bot pode tratar mídia de forma diferente de texto. |
 | Mensagem ativa, template, campanha | Não dispare pela Blip. Se o caso começa por template, o cliente ou a operação dispara e o QA observa a resposta. |
 | Inatividade e réguas de tempo | Exigem esperar o tempo real configurado. Combine antes quais réguas serão testadas. |
 | Atendimento humano | Exige um atendente do lado do Desk. Combine o horário e quem responde. |
 
 ### 5.8 Encerramento
 
-Ao final, pergunte ao cliente se a sessão deve ser desconectada. Com a confirmação, rode `node scripts/qa-wa.mjs desconectar` (logout; o aparelho deixa de listar o dispositivo) e `docker compose -f evolution/docker-compose.yml down`. Apagar os volumes (`down -v`) remove o banco com as mensagens do teste: só com pedido explícito.
+Ao final, pergunte ao cliente se a sessão deve ser desconectada. Com a confirmação, rode `node scripts/qa-wa.mjs desconectar` (logout; o aparelho deixa de listar o dispositivo).
+
+- Modo leve: o mesmo comando apaga `sessoes/.wa-lite/auth` e encerra o servidor. O arquivo `sessoes/.wa-lite/mensagens.jsonl` fica como evidência; apague-o quando o relatório estiver pronto, se o cliente pedir.
+- Evolution: depois rode `docker compose -f evolution/docker-compose.yml down`. Apagar os volumes (`down -v`) remove o banco com as mensagens do teste: só com pedido explícito.
 
 ## 6. Identidade do testador na Blip
 
@@ -414,7 +477,7 @@ fonte: Figma página "Captação", node 123:456
    node scripts/qa-wa.mjs aguardar <sentAt> 10 90
    ```
 
-   `aguardar` consulta a Evolution a cada 2 s e termina depois de 10 s sem resposta nova, ou no limite de 90 s. Fluxos com IA ou várias integrações podem precisar de silêncio maior.
+   `aguardar` consulta a conexão de teste a cada 2 s e termina depois de 10 s sem resposta nova, ou no limite de 90 s. Fluxos com IA ou várias integrações podem precisar de silêncio maior.
 3. Leia a Blip para o mesmo intervalo:
 
    ```powershell
@@ -526,7 +589,7 @@ Como interpretar:
 
 | Sinal | Leitura provável | Próxima evidência |
 |---|---|---|
-| Nenhuma mensagem `received` após o envio | A mensagem não chegou à Blip: envio da Evolution falhou, número do bot errado, identidade diferente, canal inativo. | Saída de `enviar`, `qa-wa.mjs mensagens`, `topologia` (canal), `identidade`. |
+| Nenhuma mensagem `received` após o envio | A mensagem não chegou à Blip: envio pela conexão de teste falhou, número do bot errado, identidade diferente, canal inativo. | Saída de `enviar`, `qa-wa.mjs mensagens`, `topologia` (canal), `identidade`. |
 | `received` com `status: failed` | A Blip recusou ou não processou a mensagem do usuário. | `reason` da mensagem; `master-state`; serviços online. |
 | `unanswered: true`, mensagem `dispatched` | O serviço recebeu e não respondeu. O usuário está no bloco de `stateid@<flowId do serviço>`, provavelmente sem mensagem (script, HTTP, Redirect) ou numa espera. | Bloco atual no JSON publicado; variáveis que suas condições leem. |
 | `lastSent` no bloco esperado com texto errado | Conteúdo divergente da fonte (texto, variável vazia, opção faltando). | Mensagem no publicado; variáveis interpoladas no contexto. |
@@ -650,7 +713,7 @@ Padrões encontrados em investigações reais. Use como lista de suspeitos, não
 | Parece regressão logo após correção | Teste anterior ao `publishedAt` da versão ativa | Teste feito antes da publicação |
 | Publicação rejeitada com laço | Código 64 "There is a loop in the flow … that does not requires user input" | Ciclo de blocos sem input, mesmo limitado por contador |
 
-Separe sempre: defeito do fluxo, dado do cliente (planilha, cadastro), indisponibilidade de integração, limite do canal, limite do teste pela Evolution e erro de operação do teste. Uma causa só é `validated-api` quando a leitura (histórico, contexto, publicado ou runtime) a mostra diretamente. Mecanismo inferido do código do fluxo sem execução é `documented` ou `hypothesis`.
+Separe sempre: defeito do fluxo, dado do cliente (planilha, cadastro), indisponibilidade de integração, limite do canal, limite do teste pela conexão de teste e erro de operação do teste. Uma causa só é `validated-api` quando a leitura (histórico, contexto, publicado ou runtime) a mostra diretamente. Mecanismo inferido do código do fluxo sem execução é `documented` ou `hypothesis`.
 
 ## 14. Relatório
 
@@ -660,7 +723,7 @@ Salve o relatório em `<BLIP_QA_OUT>/relatorio.md`.
 # QA <bot/projeto> — <data>
 
 Ambiente: contrato `<tenant>`, roteador `<id>`, serviços testados `<ids>` (publicação ativa nº <n> de <data UTC>).
-Número de teste: final <1234>. Transporte: SDK @whitewall/blip-sdk 0.0.193 (somente get) + Evolution API <versão>.
+Número de teste: final <1234>. Transporte: SDK @whitewall/blip-sdk 0.0.193 (somente get) + WhatsApp pelo modo <leve (Baileys 7.1.1) | Evolution API v2.3.8>.
 Fonte dos casos: <Figma/node, export, roteiro>.
 
 ## Resultado
@@ -687,15 +750,16 @@ Horários em hora local do cliente com UTC entre parênteses. Números mascarado
 
 - Executar `set`, `delete`, `merge` ou qualquer envio pela Blip, inclusive reset de contexto e mensagens ativas.
 - Publicar, salvar rascunho, mudar recurso, permissão, chave ou configuração do roteador.
-- Enviar pela Evolution a qualquer destino além do número do bot da sessão; abrir ou ler outras conversas do aparelho.
+- Enviar pela conexão de teste a qualquer destino além do número do bot da sessão; abrir ou ler outras conversas do aparelho.
 - Reenviar automaticamente um passo depois de timeout: primeiro leia histórico e contexto para ver o que aconteceu.
 - Colocar chaves, tokens, QR Code, URLs de trace ou dados pessoais em prompt, relatório ou arquivo versionado.
 - Concluir causa por plausibilidade sem a leitura correspondente.
-- Expor a Evolution fora de `127.0.0.1` ou manter a sessão conectada depois do teste sem o cliente saber.
+- Expor a conexão de teste fora de `127.0.0.1` ou manter a sessão conectada depois do teste sem o cliente saber.
 - Alterar os scripts para remover o bloqueio de leitura ou o destino fixo do envio.
 
 ## 16. Referências externas
 
 - Blip: [HTTP e commands](https://docs.blip.ai/#http), [histórico de mensagens](https://docs.blip.ai/#get-last-messages), [contexto com valores](https://docs.blip.ai/#get-all-user-39-s-context-variables-with-values), [estado do usuário](https://docs.blip.ai/#get-user-state), [túnel](https://docs.blip.ai/#tunnel), [contato](https://docs.blip.ai/#contact).
 - SDK: [`@whitewall/blip-sdk` no npm](https://www.npmjs.com/package/@whitewall/blip-sdk).
+- Baileys: [repositório](https://github.com/WhiskeySockets/Baileys), [pacote npm](https://www.npmjs.com/package/baileys).
 - Evolution API: [instalação Docker](https://docs.evolutionfoundation.com.br/evolution-api/install/docker), [variáveis de ambiente](https://docs.evolutionfoundation.com.br/evolution-api/configuration/env.md), [webhooks](https://docs.evolutionfoundation.com.br/evolution-api/configuration/webhooks.md), [código-fonte](https://github.com/EvolutionAPI/evolution-api).

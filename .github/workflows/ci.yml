@@ -17,4 +17,5 @@ jobs:
           node-version: 20
       - run: npm ci
       - run: npm test
+      - run: node -e "require('node:fs').statSync('node_modules/baileys/package.json')"
       - run: cp evolution/env.example evolution/.env && docker compose -f evolution/docker-compose.yml config --quiet

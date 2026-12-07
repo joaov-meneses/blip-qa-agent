@@ -25,8 +25,9 @@ blip-qa/
 ├── extrair.mjs                  ← cria os arquivos a partir deste documento (opcional)
 ├── scripts/
 │   ├── qa-blip.mjs              ← leituras Blip pelo SDK, somente get
-│   └── qa-wa.mjs                ← Evolution API local: QR, envio e leitura
-├── evolution/
+│   ├── qa-wa.mjs                ← WhatsApp de teste: QR, envio e leitura
+│   └── wa-lite.mjs              ← modo leve sem Docker (Baileys)
+├── evolution/                   ← só para o modo com Docker
 │   ├── docker-compose.yml       ← Evolution + PostgreSQL + Redis em 127.0.0.1
 │   ├── env.example              ← modelo do .env
 │   └── .env                     ← criado na seção 5.3 (PRIVADO)
@@ -37,10 +38,11 @@ blip-qa/
 
 | Arquivo | Conteúdo | Uso |
 |---|---|---|
-| `package.json` | Anexo A.1 | Instala `@whitewall/blip-sdk@0.0.193`. |
+| `package.json` | Anexo A.1 | Instala `@whitewall/blip-sdk@0.0.193` e, para o modo leve, `baileys`, `qrcode` e `pino`. |
 | `.gitignore` | Anexo A.2 | Ignora `node_modules/`, `evolution/.env`, `sessoes/` e `.local/` (saída padrão dos scripts quando `BLIP_QA_OUT` não está definido). |
 | `scripts/qa-blip.mjs` | Anexo A.3 | Conta, topologia, identidade, histórico, contexto, localização do bloco, JSON publicado e inspeção offline de blocos. Bloqueia qualquer command que não seja `get`. |
 | `scripts/qa-wa.mjs` | Anexo A.4 | Criar instância, QR Code, estado da conexão, envio de texto ao bot, espera e leitura de respostas. Recusa URL que não seja local e só envia ao número do bot. |
+| `scripts/wa-lite.mjs` | Anexo A.7 | Modo leve, padrão sem Docker: conexão WhatsApp temporária com Baileys, em `127.0.0.1:8081`, com os mesmos endpoints da Evolution usados por `qa-wa.mjs`. |
 | `evolution/docker-compose.yml` | Anexo A.5 | Evolution API v2.3.8 com PostgreSQL 15 e Redis 7, porta presa em `127.0.0.1:8080`. |
 | `evolution/env.example` | Anexo A.6 | Configuração da Evolution com telemetria desligada e segredos a trocar. |
 
@@ -82,16 +84,16 @@ Opção B, manual. Para cada linha da tabela 0.1, crie o arquivo no caminho indi
 
 ### 0.3 Instalar e conferir
 
-Pré-requisitos: Node.js 20 ou superior; Docker Desktop (Windows com WSL2) ou Docker Engine com `docker compose`.
+Pré-requisitos: Node.js 20 ou superior. Docker é opcional: sem ele, o WhatsApp de teste usa o modo leve (seção 5.2).
 
 ```powershell
 npm install
 node --check scripts/qa-blip.mjs
 node --check scripts/qa-wa.mjs
-docker compose -f evolution/docker-compose.yml config --quiet
+node --check scripts/wa-lite.mjs
 ```
 
-Os quatro comandos devem terminar sem erro. O `docker compose config` só passa depois que `evolution/.env` existir (seção 5.3).
+Os comandos devem terminar sem erro. Com Docker, confira também `docker compose -f evolution/docker-compose.yml config --quiet` depois de criar `evolution/.env` (seção 5.3B).
 
 Com o pacote instalado em `blip-qa/node_modules`, os scripts encontram o SDK sozinhos. `BLIP_SDK_PATH` só é necessário quando o SDK estiver instalado em outro lugar.
 
@@ -99,7 +101,7 @@ Com o pacote instalado em `blip-qa/node_modules`, os scripts encontram o SDK soz
 
 - Agentes com suporte a skills: copie a pasta `blip-qa/` inteira para a pasta de skills do agente, mantendo `SKILL.md` na raiz. O cabeçalho YAML no topo deste documento traz `name` e `description`.
 - Agentes sem suporte a skills: entregue este documento como instrução de sistema ou de projeto e dê ao agente acesso de terminal à pasta `blip-qa/`.
-- Em qualquer caso, o agente precisa de terminal (PowerShell ou bash), Node e Docker. Os exemplos usam PowerShell; no bash, troque `$env:NOME = 'valor'` por `export NOME='valor'`.
+- Em qualquer caso, o agente precisa de terminal (PowerShell ou bash) e Node. Docker só no modo Evolution. Os exemplos usam PowerShell; no bash, troque `$env:NOME = 'valor'` por `export NOME='valor'`.
 
 Rótulos de evidência obrigatórios no relatório: `documented` (documentação ou código público), `provided` (informado pelo cliente), `observed-ui`, `observed-network` (lido de histórico ou rede), `validated-api` (leitura confirmada), `hypothesis` e `blocked`. Uma hipótese continua hipótese até uma leitura independente confirmá-la. Os rótulos de evidência citados neste documento vêm de investigações reais em contratos Blip feitas antes desta skill.
 
@@ -108,9 +110,9 @@ Rótulos de evidência obrigatórios no relatório: `documented` (documentação
 | Superfície | Permitido por padrão | Fora do padrão (exige autorização explícita e específica) |
 |---|---|---|
 | Blip | Somente commands `get`, pelo SDK, com a chave recebida | Qualquer `set`, `delete`, `merge`, envio de mensagem pela Blip, reset de contexto, publicação, alteração de recurso, Desk ou Portal |
-| WhatsApp (Evolution) | Mensagens de texto do número de teste para o número do bot informado | Enviar a qualquer outro número, grupo ou contato; ler outras conversas do aparelho |
+| WhatsApp (modo leve ou Evolution) | Mensagens de texto do número de teste para o número do bot informado | Enviar a qualquer outro número, grupo ou contato; ler outras conversas do aparelho |
 | Figma | Leitura, inclusive visual | Editar, comentar, mover ou duplicar nós |
-| Máquina local | Docker, Node, arquivos em `blip-qa/` | Expor a Evolution fora de `127.0.0.1`; versionar `.env`, QR Code, histórico ou credenciais |
+| Máquina local | Node, Docker (se houver), arquivos em `blip-qa/` | Expor a conexão de teste fora de `127.0.0.1`; versionar `.env`, QR Code, histórico ou credenciais |
 
 Uma conversa de teste exercita a versão **publicada** e pode criar efeitos reais: lead, ticket de atendimento, linha em planilha, e-mail, chamada a API externa, evento de tracking. Antes de testar em produção, liste esses efeitos a partir do fluxo ou do Figma e confirme com o cliente. Prefira serviços DEV/HMG ou uma regra de teste que o próprio cliente já tenha configurado para o número.
 
@@ -125,7 +127,7 @@ Peça apenas o que estiver faltando. Credenciais chegam pela ferramenta de segre
 | Contrato (`tenantId`) | Sim | Subdomínio do Portal, por exemplo `empresa` em `https://empresa.blip.ai`. Contrato, ID técnico do bot e nome exibido são coisas diferentes. |
 | ID técnico do roteador principal | Sim | Ex.: `roteadorprincipal1`. O nome exibido (`[PRD] Roteador`) não serve como ID nem indica o ambiente. |
 | Chave do roteador | Sim | Access key do bot roteador ou o token de "Authorization: Key …" das Informações de conexão. Ver seção 4. |
-| Número de teste | Sim | Número com DDI do WhatsApp que será conectado à Evolution. Use chip dedicado. |
+| Número de teste | Sim | Número com DDI do WhatsApp que será conectado à conexão de teste (seção 5). Use chip dedicado. |
 | Número do bot | Recomendado | Pode ser lido da topologia do roteador (seção 10) e conferido com o cliente. |
 | Fonte dos casos | Sim | Figma (link e página/node), export JSON, documento de homologação ou contexto da conversa. |
 | Ambiente e efeitos permitidos | Sim | DEV, HMG ou PRD; quais integrações podem ser disparadas. |
@@ -237,23 +239,79 @@ Formato de um command, para referência:
 
 HTTP 200 com `status: failure` é falha. Códigos frequentes: 66 (sem permissão para o principal), 67 (recurso inexistente neste dono; não prova ausência em outro dono), 13 (autenticação da sessão falhou). Diagnostique rede, autenticação, autorização, recurso ausente e payload separadamente. Em 401/403, não troque de chave por tentativa: verifique principal, contrato e permissão.
 
-## 5. Evolution API local
+## 5. Conexão do WhatsApp de teste
 
 ### 5.1 O que é e o que muda no teste
 
-A Evolution API (projeto open source da Evolution Foundation) expõe uma conta de WhatsApp como API REST. No modo `WHATSAPP-BAILEYS` ela se conecta como um **dispositivo vinculado** do WhatsApp, igual ao WhatsApp Web. O número de teste continua no celular do cliente; a Evolution passa a enviar e ler mensagens por ele. [Repositório](https://github.com/EvolutionAPI/evolution-api) · [Documentação](https://docs.evolutionfoundation.com.br/evolution-api/index.md)
+O número de teste é conectado como um **dispositivo vinculado** do WhatsApp, igual ao WhatsApp Web, pela biblioteca open source [Baileys](https://github.com/WhiskeySockets/Baileys). O número continua no celular do cliente; o agente passa a enviar e ler mensagens por ele.
 
 - É uma integração não oficial do lado do usuário. Use chip dedicado a testes; volume alto ou automação agressiva pode levar a bloqueio do número pelo WhatsApp.
-- O bot continua no canal oficial da Blip. A Evolution só substitui o dedo do testador.
-- Tudo o que o bot enviou de fato está no histórico da Blip. A Evolution confirma o que chegou ao aparelho e pode não renderizar mensagens interativas por completo.
+- O bot continua no canal oficial da Blip. A conexão de teste só substitui o dedo do testador.
+- Tudo o que o bot enviou de fato está no histórico da Blip. A conexão de teste confirma o que chegou ao aparelho e pode não renderizar mensagens interativas por completo.
 
-### 5.2 Pré-requisitos
+### 5.2 Escolher o modo
 
-- Docker Desktop com backend WSL2 (Windows) ou Docker Engine (Linux/macOS), com `docker compose`.
-- Node.js 20 ou superior.
-- Porta 8080 livre em `127.0.0.1`.
+Há dois modos. Os dois respondem aos mesmos endpoints, então todos os comandos de `scripts/qa-wa.mjs` (`criar`, `qr`, `estado`, `bot`, `enviar`, `aguardar`, `mensagens`, `desconectar`) funcionam igual. Só mudam a instalação e a URL.
 
-### 5.3 Instalação
+| Modo | Quando usar | O que roda | URL |
+|---|---|---|---|
+| **Leve** (`scripts/wa-lite.mjs`) | **Padrão quando não houver Docker.** Teste pontual, sem instalar nada além do `npm install`. | Um processo Node com Baileys. Sem banco, sem container. As mensagens da conversa com o bot ficam em memória e em `sessoes/.wa-lite/mensagens.jsonl`. | `http://127.0.0.1:8081` |
+| **Evolution API** (Docker) | Quando o Docker estiver disponível ou o cliente já usar Evolution. Sessões longas, várias instâncias, webhooks. | [Evolution API](https://github.com/EvolutionAPI/evolution-api) v2 com PostgreSQL e Redis em containers. | `http://127.0.0.1:8080` |
+
+Decida assim:
+
+```powershell
+docker compose version
+```
+
+Se o comando falhar (Docker ausente ou parado), use o modo leve (5.3). Se funcionar, use a Evolution (5.3B), a menos que o cliente prefira o modo leve. Registre no relatório qual modo foi usado.
+
+Pré-requisitos comuns: Node.js 20 ou superior e `npm install` já executado. A porta do modo escolhido precisa estar livre em `127.0.0.1`.
+
+### 5.3 Modo leve, sem Docker (padrão)
+
+O servidor `scripts/wa-lite.mjs` usa Baileys diretamente e expõe, só em `127.0.0.1`, o subconjunto de endpoints da Evolution usado por `qa-wa.mjs`. Ele só guarda mensagens da conversa com `QA_BOT_NUMBER` e recusa envio para qualquer outro número, além da trava que já existe em `qa-wa.mjs`. Ensaio desta skill: o servidor subiu e gerou um QR Code real dos servidores do WhatsApp; a conexão de um aparelho e a troca de mensagens ainda não foram ensaiadas.
+
+PowerShell:
+
+```powershell
+$env:EVOLUTION_API_KEY = [guid]::NewGuid().ToString('N')   # chave só desta sessão
+$env:EVOLUTION_URL = 'http://127.0.0.1:8081'
+$env:EVOLUTION_INSTANCE = 'qa-<projeto>'
+$env:QA_TESTER_NUMBER = '<numero de teste com DDI>'
+$env:QA_BOT_NUMBER = '<numero do bot com DDI>'
+$env:BLIP_QA_OUT = 'sessoes/<projeto>-<AAAA-MM-DD>'
+
+# Servidor em segundo plano, com log na pasta da sessão
+New-Item -ItemType Directory -Force $env:BLIP_QA_OUT | Out-Null
+$wa = Start-Process node -ArgumentList 'scripts/wa-lite.mjs' -PassThru -NoNewWindow -RedirectStandardOutput "$env:BLIP_QA_OUT/wa-lite.log" -RedirectStandardError "$env:BLIP_QA_OUT/wa-lite.err.log"
+Start-Sleep 3
+Invoke-RestMethod http://127.0.0.1:8081/
+```
+
+bash:
+
+```bash
+export EVOLUTION_API_KEY=$(openssl rand -hex 16)
+export EVOLUTION_URL=http://127.0.0.1:8081 EVOLUTION_INSTANCE=qa-<projeto>
+export QA_TESTER_NUMBER=<numero de teste> QA_BOT_NUMBER=<numero do bot> BLIP_QA_OUT=sessoes/<projeto>-<data>
+mkdir -p "$BLIP_QA_OUT"
+node scripts/wa-lite.mjs > "$BLIP_QA_OUT/wa-lite.log" 2>&1 &
+sleep 3; curl -s http://127.0.0.1:8081/
+```
+
+`QA_BOT_NUMBER` precisa estar definido **antes** de subir o servidor: é o único destino aceito. Se ainda não souber o número do bot, leia a topologia (seção 10) primeiro. Se o agente precisar trocar o número do bot, encerre o servidor e suba de novo.
+
+Depois siga 5.4 normalmente. Diferenças do modo leve:
+
+- Ao fechar o processo sem `desconectar`, a sessão fica salva em `sessoes/.wa-lite/auth` e o aparelho continua listando o dispositivo. Subir o servidor de novo reconecta sem novo QR. `desconectar` desvincula o aparelho, apaga essa pasta e encerra o processo.
+- Mensagens recebidas com o servidor desligado não entram no arquivo. Mantenha o servidor ligado durante todos os casos.
+- O QR é renovado algumas vezes e depois a tentativa para. Para gerar outro, rode `node scripts/qa-wa.mjs qr`.
+- Webhook, mídia e demais rotas da Evolution não existem no modo leve. Rotas fora da tabela 5.6 respondem 404.
+
+### 5.3B Evolution API com Docker
+
+Pré-requisitos: Docker Desktop com backend WSL2 (Windows) ou Docker Engine (Linux/macOS), com `docker compose`, e a porta 8080 livre em `127.0.0.1`.
 
 Fonte da configuração: docker-compose e `.env.example` do repositório oficial e guia de Docker da documentação, conferidos em dezembro de 2026 (`documented`). A imagem fica fixada em `evoapicloud/evolution-api:v2.3.8`, a última estável publicada no Docker Hub na conferência (23/11/2026). A instalação ponta a ponta ainda não foi ensaiada por esta skill: registre o resultado da primeira execução.
 
@@ -311,13 +369,13 @@ Escolhas do `.env`: telemetria desligada, chave global fora da listagem de inst�
 node scripts/qa-wa.mjs criar
 ```
 
-O comando chama `POST /instance/create` (`integration: "WHATSAPP-BAILEYS"`, `qrcode: true`), grava o QR em `<BLIP_QA_OUT>/qrcode.png` e devolve o caminho. Mostre a imagem ao cliente (incorporada no chat pelo caminho absoluto, ou enviada como arquivo) com estas instruções:
+O comando chama `POST /instance/create` (na Evolution, `integration: "WHATSAPP-BAILEYS"`, `qrcode: true`; no modo leve, inicia a conexão), grava o QR em `<BLIP_QA_OUT>/qrcode.png` e devolve o caminho. Mostre a imagem ao cliente (incorporada no chat pelo caminho absoluto, ou enviada como arquivo) com estas instruções:
 
 1. No celular do número de teste, abra o WhatsApp.
 2. Android: menu ⋮ › **Dispositivos conectados** › **Conectar dispositivo**. iPhone: **Configurações** › **Dispositivos conectados** › **Conectar dispositivo**.
 3. Aponte a câmera para o QR Code.
 
-O QR expira em poucos segundos e é renovado pela Evolution até `QRCODE_LIMIT` tentativas. Se o cliente demorar, gere outro com `node scripts/qa-wa.mjs qr`. Se a câmera não for prática, gere código de pareamento com `node scripts/qa-wa.mjs qr <numero de teste>` (`GET /instance/connect/<instancia>?number=…`, que devolve `pairingCode`); o cliente escolhe **Conectar com número de telefone** e digita o código. O parâmetro `number` do connect está no código público da v2; confirme na versão instalada.
+O QR expira em poucos segundos. Se o cliente demorar, gere outro com `node scripts/qa-wa.mjs qr`. No modo Evolution o QR é renovado até `QRCODE_LIMIT` tentativas; no modo leve, por algumas rodadas. Se a câmera não for prática, gere código de pareamento com `node scripts/qa-wa.mjs qr <numero de teste>` (`GET /instance/connect/<instancia>?number=…`, que devolve `pairingCode`); o cliente escolhe **Conectar com número de telefone** e digita o código. O parâmetro `number` do connect está no código público da v2 da Evolution; no modo leve ele chama `requestPairingCode` do Baileys.
 
 Depois do escaneamento:
 
@@ -339,6 +397,8 @@ O comando resolve o JID real do bot por `POST /chat/whatsappNumbers/<instancia>`
 
 ### 5.6 Endpoints usados
 
+Os dois modos aceitam todas as linhas abaixo, exceto o webhook, que só existe na Evolution.
+
 | Ação | Método e caminho | Corpo |
 |---|---|---|
 | Criar instância | `POST /instance/create` | `{instanceName, integration: "WHATSAPP-BAILEYS", qrcode: true, groupsIgnore, readMessages, readStatus, alwaysOnline, syncFullHistory, rejectCall}` |
@@ -357,16 +417,19 @@ Divergência conhecida: a referência OpenAPI publicada mostra `textMessage: {te
 
 | Situação | Como testar |
 |---|---|
-| Botões e listas (`interactive`, `select`) | Leia as opções no histórico da Blip. A Evolution responde com o **texto do título** da opção. A Blip recebe texto, sem `#wa.interactive.button.id`/`#wa.interactive.list.id`. Se a condição do bloco depende do ID da opção ou do tipo `reply`, peça ao cliente que toque a opção no celular e registre o passo como manual. |
-| WhatsApp Flows (formulários) | Não dá para preencher pela Evolution. Peça o preenchimento no celular e depois leia histórico e contexto. |
-| Mídia, áudio, localização, contato | Fora do script. Use os endpoints próprios da Evolution apenas se o caso exigir e o cliente autorizar; o bot pode tratar mídia de forma diferente de texto. |
+| Botões e listas (`interactive`, `select`) | Leia as opções no histórico da Blip. A conexão de teste responde com o **texto do título** da opção. A Blip recebe texto, sem `#wa.interactive.button.id`/`#wa.interactive.list.id`. Se a condição do bloco depende do ID da opção ou do tipo `reply`, peça ao cliente que toque a opção no celular e registre o passo como manual. |
+| WhatsApp Flows (formulários) | Não dá para preencher pela conexão de teste. Peça o preenchimento no celular e depois leia histórico e contexto. |
+| Mídia, áudio, localização, contato | Fora do script. Só no modo Evolution, pelos endpoints próprios dela, se o caso exigir e o cliente autorizar; o bot pode tratar mídia de forma diferente de texto. |
 | Mensagem ativa, template, campanha | Não dispare pela Blip. Se o caso começa por template, o cliente ou a operação dispara e o QA observa a resposta. |
 | Inatividade e réguas de tempo | Exigem esperar o tempo real configurado. Combine antes quais réguas serão testadas. |
 | Atendimento humano | Exige um atendente do lado do Desk. Combine o horário e quem responde. |
 
 ### 5.8 Encerramento
 
-Ao final, pergunte ao cliente se a sessão deve ser desconectada. Com a confirmação, rode `node scripts/qa-wa.mjs desconectar` (logout; o aparelho deixa de listar o dispositivo) e `docker compose -f evolution/docker-compose.yml down`. Apagar os volumes (`down -v`) remove o banco com as mensagens do teste: só com pedido explícito.
+Ao final, pergunte ao cliente se a sessão deve ser desconectada. Com a confirmação, rode `node scripts/qa-wa.mjs desconectar` (logout; o aparelho deixa de listar o dispositivo).
+
+- Modo leve: o mesmo comando apaga `sessoes/.wa-lite/auth` e encerra o servidor. O arquivo `sessoes/.wa-lite/mensagens.jsonl` fica como evidência; apague-o quando o relatório estiver pronto, se o cliente pedir.
+- Evolution: depois rode `docker compose -f evolution/docker-compose.yml down`. Apagar os volumes (`down -v`) remove o banco com as mensagens do teste: só com pedido explícito.
 
 ## 6. Identidade do testador na Blip
 
@@ -440,7 +503,7 @@ fonte: Figma página "Captação", node 123:456
    node scripts/qa-wa.mjs aguardar <sentAt> 10 90
    ```
 
-   `aguardar` consulta a Evolution a cada 2 s e termina depois de 10 s sem resposta nova, ou no limite de 90 s. Fluxos com IA ou várias integrações podem precisar de silêncio maior.
+   `aguardar` consulta a conexão de teste a cada 2 s e termina depois de 10 s sem resposta nova, ou no limite de 90 s. Fluxos com IA ou várias integrações podem precisar de silêncio maior.
 3. Leia a Blip para o mesmo intervalo:
 
    ```powershell
@@ -552,7 +615,7 @@ Como interpretar:
 
 | Sinal | Leitura provável | Próxima evidência |
 |---|---|---|
-| Nenhuma mensagem `received` após o envio | A mensagem não chegou à Blip: envio da Evolution falhou, número do bot errado, identidade diferente, canal inativo. | Saída de `enviar`, `qa-wa.mjs mensagens`, `topologia` (canal), `identidade`. |
+| Nenhuma mensagem `received` após o envio | A mensagem não chegou à Blip: envio pela conexão de teste falhou, número do bot errado, identidade diferente, canal inativo. | Saída de `enviar`, `qa-wa.mjs mensagens`, `topologia` (canal), `identidade`. |
 | `received` com `status: failed` | A Blip recusou ou não processou a mensagem do usuário. | `reason` da mensagem; `master-state`; serviços online. |
 | `unanswered: true`, mensagem `dispatched` | O serviço recebeu e não respondeu. O usuário está no bloco de `stateid@<flowId do serviço>`, provavelmente sem mensagem (script, HTTP, Redirect) ou numa espera. | Bloco atual no JSON publicado; variáveis que suas condições leem. |
 | `lastSent` no bloco esperado com texto errado | Conteúdo divergente da fonte (texto, variável vazia, opção faltando). | Mensagem no publicado; variáveis interpoladas no contexto. |
@@ -676,7 +739,7 @@ Padrões encontrados em investigações reais. Use como lista de suspeitos, não
 | Parece regressão logo após correção | Teste anterior ao `publishedAt` da versão ativa | Teste feito antes da publicação |
 | Publicação rejeitada com laço | Código 64 "There is a loop in the flow … that does not requires user input" | Ciclo de blocos sem input, mesmo limitado por contador |
 
-Separe sempre: defeito do fluxo, dado do cliente (planilha, cadastro), indisponibilidade de integração, limite do canal, limite do teste pela Evolution e erro de operação do teste. Uma causa só é `validated-api` quando a leitura (histórico, contexto, publicado ou runtime) a mostra diretamente. Mecanismo inferido do código do fluxo sem execução é `documented` ou `hypothesis`.
+Separe sempre: defeito do fluxo, dado do cliente (planilha, cadastro), indisponibilidade de integração, limite do canal, limite do teste pela conexão de teste e erro de operação do teste. Uma causa só é `validated-api` quando a leitura (histórico, contexto, publicado ou runtime) a mostra diretamente. Mecanismo inferido do código do fluxo sem execução é `documented` ou `hypothesis`.
 
 ## 14. Relatório
 
@@ -686,7 +749,7 @@ Salve o relatório em `<BLIP_QA_OUT>/relatorio.md`.
 # QA <bot/projeto> — <data>
 
 Ambiente: contrato `<tenant>`, roteador `<id>`, serviços testados `<ids>` (publicação ativa nº <n> de <data UTC>).
-Número de teste: final <1234>. Transporte: SDK @whitewall/blip-sdk 0.0.193 (somente get) + Evolution API <versão>.
+Número de teste: final <1234>. Transporte: SDK @whitewall/blip-sdk 0.0.193 (somente get) + WhatsApp pelo modo <leve (Baileys 7.1.1) | Evolution API v2.3.8>.
 Fonte dos casos: <Figma/node, export, roteiro>.
 
 ## Resultado
@@ -713,17 +776,18 @@ Horários em hora local do cliente com UTC entre parênteses. Números mascarado
 
 - Executar `set`, `delete`, `merge` ou qualquer envio pela Blip, inclusive reset de contexto e mensagens ativas.
 - Publicar, salvar rascunho, mudar recurso, permissão, chave ou configuração do roteador.
-- Enviar pela Evolution a qualquer destino além do número do bot da sessão; abrir ou ler outras conversas do aparelho.
+- Enviar pela conexão de teste a qualquer destino além do número do bot da sessão; abrir ou ler outras conversas do aparelho.
 - Reenviar automaticamente um passo depois de timeout: primeiro leia histórico e contexto para ver o que aconteceu.
 - Colocar chaves, tokens, QR Code, URLs de trace ou dados pessoais em prompt, relatório ou arquivo versionado.
 - Concluir causa por plausibilidade sem a leitura correspondente.
-- Expor a Evolution fora de `127.0.0.1` ou manter a sessão conectada depois do teste sem o cliente saber.
+- Expor a conexão de teste fora de `127.0.0.1` ou manter a sessão conectada depois do teste sem o cliente saber.
 - Alterar os scripts para remover o bloqueio de leitura ou o destino fixo do envio.
 
 ## 16. Referências externas
 
 - Blip: [HTTP e commands](https://docs.blip.ai/#http), [histórico de mensagens](https://docs.blip.ai/#get-last-messages), [contexto com valores](https://docs.blip.ai/#get-all-user-39-s-context-variables-with-values), [estado do usuário](https://docs.blip.ai/#get-user-state), [túnel](https://docs.blip.ai/#tunnel), [contato](https://docs.blip.ai/#contact).
 - SDK: [`@whitewall/blip-sdk` no npm](https://www.npmjs.com/package/@whitewall/blip-sdk).
+- Baileys: [repositório](https://github.com/WhiskeySockets/Baileys), [pacote npm](https://www.npmjs.com/package/baileys).
 - Evolution API: [instalação Docker](https://docs.evolutionfoundation.com.br/evolution-api/install/docker), [variáveis de ambiente](https://docs.evolutionfoundation.com.br/evolution-api/configuration/env.md), [webhooks](https://docs.evolutionfoundation.com.br/evolution-api/configuration/webhooks.md), [código-fonte](https://github.com/EvolutionAPI/evolution-api).
 
 ## Anexo A. Arquivos
@@ -739,7 +803,10 @@ Cada bloco abaixo é o conteúdo completo de um arquivo, precedido pelo caminho 
   "private": true,
   "description": "Agente de QA de chatbots Blip pelo WhatsApp",
   "dependencies": {
-    "@whitewall/blip-sdk": "0.0.193"
+    "@whitewall/blip-sdk": "0.0.193",
+    "baileys": "7.1.1",
+    "pino": "10.4.0",
+    "qrcode": "1.5.4"
   }
 }
 ````
@@ -1880,4 +1947,458 @@ QRCODE_LIMIT=30
 
 WEBHOOK_GLOBAL_ENABLED=false
 WEBSOCKET_ENABLED=false
+````
+
+### A.7 `scripts/wa-lite.mjs`
+
+<!-- arquivo: scripts/wa-lite.mjs -->
+````javascript
+// wa-lite.mjs: conexão WhatsApp temporária, sem Docker e sem banco, para testes de QA.
+//
+// Usa a biblioteca Baileys (a mesma da Evolution API) e responde, em 127.0.0.1, ao subconjunto de
+// endpoints da Evolution usado por qa-wa.mjs. O agente usa os mesmos comandos de qa-wa.mjs nos dois modos.
+//
+// Uso:
+//   node scripts/wa-lite.mjs          (fica em execução; rode em segundo plano)
+//
+// Ambiente:
+//   EVOLUTION_API_KEY   chave aleatória da sessão; qa-wa.mjs envia a mesma no header apikey
+//   QA_BOT_NUMBER       único número para o qual o servidor aceita enviar e do qual guarda mensagens
+//   WA_LITE_PORT        porta local (padrão 8081)
+//   WA_LITE_DIR         pasta da sessão do WhatsApp (padrão sessoes/.wa-lite)
+//
+// Encerramento: `node scripts/qa-wa.mjs desconectar` desvincula o aparelho, apaga a sessão e encerra o processo.
+
+import { appendFileSync, mkdirSync, rmSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { join, resolve } from 'node:path';
+
+const PORT = Number(process.env.WA_LITE_PORT || 8081);
+const DIR = resolve(process.env.WA_LITE_DIR || 'sessoes/.wa-lite');
+const AUTH_DIR = join(DIR, 'auth');
+const LOG = join(DIR, 'mensagens.jsonl');
+const MAX_QR_ROUNDS = 5;
+
+function required(name) {
+  const value = process.env[name];
+
+  if (!value) {
+    console.error(`Defina ${name} no ambiente do processo.`);
+    process.exit(1);
+  }
+
+  return value;
+}
+
+const API_KEY = required('EVOLUTION_API_KEY');
+const BOT_DIGITS = required('QA_BOT_NUMBER').replace(/\D/g, '');
+
+let baileys;
+let QRCode;
+let pino;
+
+try {
+  baileys = await import('baileys');
+  QRCode = (await import('qrcode')).default;
+  pino = (await import('pino')).default;
+} catch {
+  console.error('Dependências ausentes. Rode npm install na pasta do pacote.');
+  process.exit(1);
+}
+
+const {
+  default: makeWASocket,
+  useMultiFileAuthState,
+  DisconnectReason,
+  fetchLatestBaileysVersion,
+  Browsers,
+  jidNormalizedUser,
+} = baileys;
+
+const state = {
+  instanceName: null,
+  sock: null,
+  status: 'close',
+  qr: null,
+  qrCount: 0,
+  qrRounds: 0,
+  pairingCode: null,
+  botJids: new Set(),
+  messages: new Map(),
+  stopping: false,
+};
+
+function userPart(jid) {
+  return String(jid ?? '').split('@')[0].split(':')[0];
+}
+
+// Guarda só mensagens da conversa com o bot. Outras conversas do aparelho são ignoradas.
+function isBotChat(key) {
+  const candidates = [key?.remoteJid, key?.remoteJidAlt].filter(Boolean);
+  return candidates.some((jid) => state.botJids.has(jidNormalizedUser(jid)) || userPart(jid) === BOT_DIGITS);
+}
+
+function unwrap(message) {
+  let current = message ?? {};
+
+  for (let depth = 0; depth < 5; depth += 1) {
+    const inner = current.ephemeralMessage?.message
+      ?? current.viewOnceMessage?.message
+      ?? current.viewOnceMessageV2?.message
+      ?? current.documentWithCaptionMessage?.message
+      ?? current.deviceSentMessage?.message;
+
+    if (!inner) {
+      break;
+    }
+
+    current = inner;
+  }
+
+  return current;
+}
+
+function seconds(value) {
+  if (value && typeof value === 'object') {
+    return typeof value.toNumber === 'function' ? value.toNumber() : Number(value.low ?? 0);
+  }
+
+  return Number(value ?? 0);
+}
+
+function store(message) {
+  if (!message?.key?.id || !message.message || !isBotChat(message.key)) {
+    return;
+  }
+
+  const content = unwrap(message.message);
+  const record = {
+    key: {
+      id: message.key.id,
+      fromMe: Boolean(message.key.fromMe),
+      remoteJid: message.key.remoteJid,
+      remoteJidAlt: message.key.remoteJidAlt ?? null,
+    },
+    messageType: Object.keys(content).find((name) => name !== 'messageContextInfo') ?? 'unknown',
+    message: content,
+    messageTimestamp: seconds(message.messageTimestamp) || Math.floor(Date.now() / 1000),
+  };
+
+  if (!state.messages.has(record.key.id)) {
+    state.messages.set(record.key.id, record);
+    appendFileSync(LOG, JSON.stringify(record) + '\n');
+  }
+}
+
+async function start() {
+  if (state.sock && state.status !== 'close') {
+    return;
+  }
+
+  mkdirSync(AUTH_DIR, { recursive: true });
+  const { state: auth, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
+  let version;
+
+  try {
+    ({ version } = await fetchLatestBaileysVersion());
+  } catch {
+    version = undefined;
+  }
+
+  const sock = makeWASocket({
+    auth,
+    version,
+    logger: pino({ level: 'silent' }),
+    browser: Browsers.windows('Chrome'),
+    markOnlineOnConnect: false,
+    syncFullHistory: false,
+    shouldSyncHistoryMessage: () => false,
+  });
+
+  state.sock = sock;
+  state.status = 'connecting';
+  sock.ev.on('creds.update', saveCreds);
+
+  sock.ev.on('connection.update', (update) => {
+    if (update.qr) {
+      state.qr = update.qr;
+      state.qrCount += 1;
+    }
+
+    if (update.connection === 'open') {
+      state.status = 'open';
+      state.qr = null;
+      state.pairingCode = null;
+      state.qrRounds = 0;
+      console.log('Conectado como final', userPart(sock.user?.id).slice(-4));
+    }
+
+    if (update.connection === 'close') {
+      const code = update.lastDisconnect?.error?.output?.statusCode;
+      state.status = 'close';
+      state.sock = null;
+      state.qr = null;
+
+      if (state.stopping) {
+        return;
+      }
+
+      if (code === DisconnectReason.loggedOut) {
+        rmSync(AUTH_DIR, { recursive: true, force: true });
+        console.log('Sessão desvinculada pelo aparelho.');
+        return;
+      }
+
+      if (!sock.authState.creds.registered) {
+        state.qrRounds += 1;
+
+        if (state.qrRounds >= MAX_QR_ROUNDS) {
+          console.log('QR Code não escaneado a tempo. Gere outro com qa-wa.mjs qr.');
+          return;
+        }
+      }
+
+      setTimeout(() => start().catch((error) => console.error('Falha ao reconectar:', error.message)), 1500);
+    }
+  });
+
+  sock.ev.on('messages.upsert', ({ messages }) => {
+    for (const message of messages) {
+      store(message);
+    }
+  });
+}
+
+async function waitFor(check, ms) {
+  const limit = Date.now() + ms;
+
+  while (Date.now() < limit) {
+    if (check()) {
+      return true;
+    }
+
+    await new Promise((done) => setTimeout(done, 300));
+  }
+
+  return check();
+}
+
+async function qrPayload() {
+  if (state.pairingCode) {
+    return { pairingCode: state.pairingCode, code: null, base64: null, count: state.qrCount };
+  }
+
+  if (!state.qr) {
+    return { pairingCode: null, code: null, base64: null, count: state.qrCount };
+  }
+
+  return {
+    pairingCode: null,
+    code: state.qr,
+    base64: await QRCode.toDataURL(state.qr, { margin: 2, width: 360 }),
+    count: state.qrCount,
+  };
+}
+
+function ownerJid() {
+  return state.sock?.user?.id ? jidNormalizedUser(state.sock.user.id) : null;
+}
+
+function filterMessages(query) {
+  const where = query?.where ?? {};
+  const wanted = where.key?.remoteJid ? jidNormalizedUser(where.key.remoteJid) : null;
+  const gte = where.messageTimestamp?.gte ? Math.floor(new Date(where.messageTimestamp.gte).getTime() / 1000) : null;
+  const lte = where.messageTimestamp?.lte ? Math.floor(new Date(where.messageTimestamp.lte).getTime() / 1000) : null;
+  const offset = Math.max(1, Number(query?.offset ?? 50));
+  const page = Math.max(1, Number(query?.page ?? 1));
+  const all = [...state.messages.values()]
+    .filter((record) => {
+      if (wanted) {
+        const jids = [record.key.remoteJid, record.key.remoteJidAlt].filter(Boolean).map(jidNormalizedUser);
+        const matches = jids.includes(wanted) || jids.some((jid) => userPart(jid) === userPart(wanted));
+
+        if (!matches && !(state.botJids.has(wanted) && isBotChat(record.key))) {
+          return false;
+        }
+      }
+
+      if (gte !== null && record.messageTimestamp < gte) {
+        return false;
+      }
+
+      return !(lte !== null && record.messageTimestamp > lte);
+    })
+    .sort((a, b) => b.messageTimestamp - a.messageTimestamp);
+
+  return {
+    messages: {
+      total: all.length,
+      pages: Math.ceil(all.length / offset),
+      currentPage: page,
+      records: all.slice((page - 1) * offset, page * offset),
+    },
+  };
+}
+
+async function readBody(request) {
+  const chunks = [];
+
+  for await (const chunk of request) {
+    chunks.push(chunk);
+  }
+
+  const text = Buffer.concat(chunks).toString('utf8');
+  return text ? JSON.parse(text) : {};
+}
+
+function send(response, status, data) {
+  response.writeHead(status, { 'Content-Type': 'application/json' });
+  response.end(JSON.stringify(data));
+}
+
+function requireOpen() {
+  if (state.status !== 'open' || !state.sock) {
+    const error = new Error('WhatsApp não conectado. Escaneie o QR Code primeiro.');
+    error.status = 409;
+    throw error;
+  }
+}
+
+async function route(request, response) {
+  const url = new URL(request.url, `http://127.0.0.1:${PORT}`);
+  const path = url.pathname;
+
+  if (path === '/' && request.method === 'GET') {
+    return send(response, 200, { status: 200, message: 'wa-lite em execução', state: state.status });
+  }
+
+  if (request.headers.apikey !== API_KEY) {
+    return send(response, 401, { error: 'apikey inválida' });
+  }
+
+  if (request.method === 'POST' && path === '/instance/create') {
+    const body = await readBody(request);
+    state.instanceName = body.instanceName ?? 'qa';
+    await start();
+    await waitFor(() => state.qr || state.status === 'open', 20000);
+    return send(response, 201, {
+      instance: { instanceName: state.instanceName, status: state.status },
+      qrcode: await qrPayload(),
+    });
+  }
+
+  if (request.method === 'GET' && path.startsWith('/instance/connect/')) {
+    state.qrRounds = 0;
+    await start();
+    await waitFor(() => state.qr || state.status === 'open', 20000);
+    const number = (url.searchParams.get('number') ?? '').replace(/\D/g, '');
+
+    if (number && state.sock && !state.sock.authState.creds.registered && !state.pairingCode) {
+      state.pairingCode = await state.sock.requestPairingCode(number);
+    }
+
+    return send(response, 200, await qrPayload());
+  }
+
+  if (request.method === 'GET' && path.startsWith('/instance/connectionState/')) {
+    return send(response, 200, { instance: { instanceName: state.instanceName, state: state.status } });
+  }
+
+  if (request.method === 'GET' && path === '/instance/fetchInstances') {
+    return send(response, 200, [{ name: state.instanceName, connectionStatus: state.status, ownerJid: ownerJid() }]);
+  }
+
+  if (request.method === 'POST' && path.startsWith('/chat/whatsappNumbers/')) {
+    requireOpen();
+    const body = await readBody(request);
+    const numbers = (body.numbers ?? []).map((value) => String(value).replace(/\D/g, ''));
+    const result = [];
+
+    for (const number of numbers) {
+      const [found] = (await state.sock.onWhatsApp(number)) ?? [];
+      const jid = found?.jid ? jidNormalizedUser(found.jid) : null;
+
+      if (jid && number === BOT_DIGITS) {
+        state.botJids.add(jid);
+      }
+
+      result.push({ number, exists: Boolean(found?.exists), jid });
+    }
+
+    return send(response, 200, result);
+  }
+
+  if (request.method === 'POST' && path.startsWith('/message/sendText/')) {
+    requireOpen();
+    const body = await readBody(request);
+    const number = String(body.number ?? '').replace(/\D/g, '');
+
+    // Segunda trava, além da de qa-wa.mjs: só o número do bot.
+    if (number !== BOT_DIGITS) {
+      return send(response, 403, { error: 'Destino diferente de QA_BOT_NUMBER.' });
+    }
+
+    const text = String(body.text ?? body.textMessage?.text ?? '').trim();
+
+    if (!text) {
+      return send(response, 400, { error: 'Texto vazio.' });
+    }
+
+    if (state.botJids.size === 0) {
+      const [found] = (await state.sock.onWhatsApp(number)) ?? [];
+
+      if (!found?.exists) {
+        return send(response, 404, { error: 'Número do bot não encontrado no WhatsApp.' });
+      }
+
+      state.botJids.add(jidNormalizedUser(found.jid));
+    }
+
+    const [jid] = [...state.botJids];
+    const sent = await state.sock.sendMessage(jid, { text });
+    store(sent);
+    return send(response, 200, { key: sent?.key ?? null, status: 'PENDING' });
+  }
+
+  if (request.method === 'POST' && path.startsWith('/chat/findMessages/')) {
+    return send(response, 200, filterMessages(await readBody(request)));
+  }
+
+  if (request.method === 'DELETE' && path.startsWith('/instance/logout/')) {
+    state.stopping = true;
+
+    try {
+      await state.sock?.logout();
+    } catch {
+      // A sessão pode já estar fechada.
+    }
+
+    rmSync(AUTH_DIR, { recursive: true, force: true });
+    send(response, 200, { status: 'SUCCESS', message: 'Sessão encerrada e apagada.' });
+    setTimeout(() => process.exit(0), 300);
+    return undefined;
+  }
+
+  return send(response, 404, { error: `Rota não suportada no modo leve: ${request.method} ${path}` });
+}
+
+mkdirSync(DIR, { recursive: true });
+
+const server = createServer((request, response) => {
+  route(request, response).catch((error) => {
+    send(response, error.status ?? 500, { error: error.message });
+  });
+});
+
+server.listen(PORT, '127.0.0.1', () => {
+  console.log(`wa-lite ouvindo em http://127.0.0.1:${PORT} (sessão em ${DIR})`);
+});
+
+for (const signal of ['SIGINT', 'SIGTERM']) {
+  process.on(signal, () => {
+    state.stopping = true;
+    state.sock?.end?.(undefined);
+    server.close(() => process.exit(0));
+  });
+}
 ````

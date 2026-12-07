@@ -8,12 +8,16 @@
     "node": ">=20"
   },
   "scripts": {
-    "check": "node --check scripts/qa-blip.mjs && node --check scripts/qa-wa.mjs",
+    "check": "node --check scripts/qa-blip.mjs && node --check scripts/qa-wa.mjs && node --check scripts/wa-lite.mjs",
     "test": "npm run check && node --test tests/offline.test.mjs",
     "blip": "node scripts/qa-blip.mjs",
-    "wa": "node scripts/qa-wa.mjs"
+    "wa": "node scripts/qa-wa.mjs",
+    "wa:leve": "node scripts/wa-lite.mjs"
   },
   "dependencies": {
-    "@whitewall/blip-sdk": "0.0.193"
+    "@whitewall/blip-sdk": "0.0.193",
+    "baileys": "7.1.1",
+    "pino": "10.4.0",
+    "qrcode": "1.5.4"
   }
 }

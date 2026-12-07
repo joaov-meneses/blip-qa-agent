@@ -121,3 +121,53 @@ test('SDK instalado expõe HttpSender, Node e BlipClient', async (t) => {
   assert.equal(typeof sdk.Node?.from, 'function');
   assert.equal(typeof sdk.BlipClient, 'function');
 });
+
+test('modo leve: rotas locais, chave e travas sem conectar ao WhatsApp', async (t) => {
+  try {
+    await import('baileys');
+  } catch {
+    t.skip('Baileys não instalado (rode npm install).');
+    return;
+  }
+
+  const { spawn } = await import('node:child_process');
+  const { mkdtempSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const dir = mkdtempSync(join(tmpdir(), 'wa-lite-'));
+  const port = String(18000 + Math.floor(Math.random() * 2000));
+  const child = spawn(process.execPath, [join(root, 'scripts', 'wa-lite.mjs')], {
+    cwd: root,
+    env: { ...process.env, EVOLUTION_API_KEY: 'chave-teste', QA_BOT_NUMBER: '5511900000000', WA_LITE_PORT: port, WA_LITE_DIR: dir },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+
+  try {
+    const base = `http://127.0.0.1:${port}`;
+    let ready = false;
+
+    for (let attempt = 0; attempt < 50 && !ready; attempt += 1) {
+      try {
+        ready = (await fetch(base + '/')).ok;
+      } catch {
+        await new Promise((done) => setTimeout(done, 200));
+      }
+    }
+
+    assert.ok(ready, 'servidor não respondeu');
+    const call = (method, path, body, key = 'chave-teste') => fetch(base + path, {
+      method,
+      headers: { apikey: key, 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    assert.equal((await call('GET', '/instance/connectionState/qa', undefined, 'errada')).status, 401);
+    const state = await (await call('GET', '/instance/connectionState/qa')).json();
+    assert.equal(state.instance.state, 'close');
+    assert.equal((await call('POST', '/message/sendText/qa', { number: '5511900000000', text: 'oi' })).status, 409);
+    const found = await (await call('POST', '/chat/findMessages/qa', { where: { key: { remoteJid: '5511900000000@s.whatsapp.net' } }, page: 1, offset: 100 })).json();
+    assert.equal(found.messages.total, 0);
+    assert.equal((await call('GET', '/rota/inexistente')).status, 404);
+  } finally {
+    child.kill();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
